@@ -37,14 +37,20 @@ jobs:
           ref: ${{ inputs.app_ref || 'main' }}
           path: app
 
-      - name: Put Documenso's tests from this repository in place
+      # Documenso's 'ui' project matches /e2e\/(?!api\/).*\.spec\.ts/ on the absolute path. This
+      # repository's own name ends in "e2e", so inside the workspace every API test would also run
+      # as a UI test (1,560 instead of 1,098). The app moves to the runner's temp folder.
+      - name: Put the app outside the workspace and Documenso's tests from this repository in it
         run: |
-          rm -rf app/packages/app-tests
-          cp -r e2e/documenso/app-tests app/packages/app-tests
-          echo "Spec files: $(find app/packages/app-tests -name '*.spec.ts' | wc -l)"
+          APP="$RUNNER_TEMP/app"
+          echo "APP=$APP" >> "$GITHUB_ENV"
+          mv app "$APP"
+          rm -rf "$APP/packages/app-tests"
+          cp -r e2e/documenso/app-tests "$APP/packages/app-tests"
+          echo "Spec files: $(find "$APP/packages/app-tests" -name '*.spec.ts' | wc -l)"
 
       - name: Copy env
-        working-directory: app
+        working-directory: ${{ env.APP }}
         run: cp .env.example .env
 
       - uses: actions/setup-node@v4
@@ -52,36 +58,36 @@ jobs:
           node-version: v22.x
 
       - name: Install the app
-        working-directory: app
+        working-directory: ${{ env.APP }}
         run: |
           corepack enable npm
           npm ci --no-audit
           npm run prisma:generate
 
       - name: Count Documenso's tests
-        working-directory: app/packages/app-tests
+        working-directory: ${{ env.APP }}/packages/app-tests
         run: |
-          NODE_OPTIONS='--import tsx' npx playwright test --list > ../../../documenso-list.txt
-          tail -1 ../../../documenso-list.txt
+          NODE_OPTIONS='--import tsx' npx playwright test --list > "$GITHUB_WORKSPACE/documenso-list.txt"
+          tail -1 "$GITHUB_WORKSPACE/documenso-list.txt"
 
       - name: Start services (database, mail, redis, document conversion)
-        working-directory: app
+        working-directory: ${{ env.APP }}
         # minio/minio is no longer on Docker Hub; the tests store files in the database
         # (NEXT_PUBLIC_UPLOAD_TRANSPORT="database"), so every service but minio.
         run: docker compose -f docker/development/compose.yml up -d database inbucket redis gotenberg
 
       - name: Create and seed the database
-        working-directory: app
+        working-directory: ${{ env.APP }}
         run: |
           npm run prisma:migrate-dev
           npm run prisma:seed
 
       - name: Install Playwright browsers
-        working-directory: app
+        working-directory: ${{ env.APP }}
         run: npx playwright install --with-deps
 
       - name: Build the app and run Documenso's tests
-        working-directory: app
+        working-directory: ${{ env.APP }}
         run: npm run ci
         env:
           NEXT_PRIVATE_SIGNING_LOCAL_FILE_PATH: './example/cert.p12'
@@ -91,7 +97,7 @@ jobs:
         if: always()
         run: |
           mkdir -p playwright-results
-          cp app/packages/app-tests/playwright-results/results.json playwright-results/documenso.json || echo "No Documenso report"
+          cp "$APP/packages/app-tests/playwright-results/results.json" playwright-results/documenso.json || echo "No Documenso report"
           cp documenso-list.txt playwright-results/ || true
 
       - uses: actions/upload-artifact@v4
@@ -106,5 +112,5 @@ jobs:
         if: always()
         with:
           name: test-results
-          path: 'app/packages/app-tests/**/test-results/*'
+          path: '${{ env.APP }}/packages/app-tests/**/test-results/*'
           retention-days: 7
