@@ -1,0 +1,56 @@
+{
+  "name": "@robotesta/playwright-kit",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The open kit for Robotesta test repositories: a host guard that follows the signed robotesta.env.yml, setup-project sign-in, secret providers, an account pool and lint rules.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./eslint": {
+      "types": "./dist/eslint/index.d.ts",
+      "default": "./dist/eslint/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "NOTICE",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.test.json",
+    "lint": "tsc --noEmit -p tsconfig.test.json",
+    "pretest": "tsc -p tsconfig.json && tsc -p tsconfig.test.json && node test/build-test-key.mjs",
+    "test": "node --test --test-concurrency=1 \".test-dist/test/**/*.test.js\""
+  },
+  "dependencies": {
+    "yaml": "2.9.0"
+  },
+  "peerDependencies": {
+    "@playwright/test": "~1.62.1",
+    "eslint": ">=8.57.0"
+  },
+  "peerDependenciesMeta": {
+    "eslint": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@playwright/test": "1.62.1",
+    "@types/node": "22.20.1",
+    "@typescript-eslint/parser": "8.69.0",
+    "eslint": "8.57.1",
+    "playwright": "1.62.1",
+    "typescript": "5.9.3"
+  }
+}

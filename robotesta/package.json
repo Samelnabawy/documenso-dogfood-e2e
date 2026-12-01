@@ -1,0 +1,17 @@
+{
+  "name": "documenso-dogfood-robotesta-tests",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "engines": { "node": ">=20.11" },
+  "scripts": {
+    "test": "playwright test",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.62.1",
+    "@robotesta/playwright-kit": "file:../vendor/playwright-kit",
+    "@types/node": "22.20.1",
+    "typescript": "5.9.3"
+  }
+}
