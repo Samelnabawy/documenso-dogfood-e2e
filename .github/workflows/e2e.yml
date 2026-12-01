@@ -1,0 +1,108 @@
+name: End-to-end tests
+
+on:
+  workflow_dispatch:
+    inputs:
+      app_ref:
+        description: 'Branch, tag or commit of Samelnabawy/documenso-dogfood to test'
+        required: false
+        default: 'main'
+  push:
+    branches: ['main']
+  pull_request:
+    branches: ['main']
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    name: 'End-to-end tests'
+    # Playwright 1.56.1 (Documenso's) has no browsers for ubuntu-latest (26.04).
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      HUSKY: '0'
+    steps:
+      - name: Check out these tests
+        uses: actions/checkout@v4
+        with:
+          path: e2e
+
+      - name: Check out the app (documenso-dogfood)
+        uses: actions/checkout@v4
+        with:
+          repository: Samelnabawy/documenso-dogfood
+          ref: ${{ inputs.app_ref || 'main' }}
+          path: app
+
+      - name: Put Documenso's tests from this repository in place
+        run: |
+          rm -rf app/packages/app-tests
+          cp -r e2e/documenso/app-tests app/packages/app-tests
+          echo "Spec files: $(find app/packages/app-tests -name '*.spec.ts' | wc -l)"
+
+      - name: Copy env
+        working-directory: app
+        run: cp .env.example .env
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: v22.x
+
+      - name: Install the app
+        working-directory: app
+        run: |
+          corepack enable npm
+          npm ci --no-audit
+          npm run prisma:generate
+
+      - name: Count Documenso's tests
+        working-directory: app/packages/app-tests
+        run: |
+          NODE_OPTIONS='--import tsx' npx playwright test --list > ../../../documenso-list.txt
+          tail -1 ../../../documenso-list.txt
+
+      - name: Start services (database, mail)
+        working-directory: app
+        run: npm run dx:up
+
+      - name: Create and seed the database
+        working-directory: app
+        run: |
+          npm run prisma:migrate-dev
+          npm run prisma:seed
+
+      - name: Install Playwright browsers
+        working-directory: app
+        run: npx playwright install --with-deps
+
+      - name: Build the app and run Documenso's tests
+        working-directory: app
+        run: npm run ci
+        env:
+          NEXT_PRIVATE_SIGNING_LOCAL_FILE_PATH: './example/cert.p12'
+          DANGEROUS_BYPASS_RATE_LIMITS: 'true'
+
+      - name: Collect the report
+        if: always()
+        run: |
+          mkdir -p playwright-results
+          cp app/packages/app-tests/playwright-results/results.json playwright-results/documenso.json || echo "No Documenso report"
+          cp documenso-list.txt playwright-results/ || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-results
+          path: playwright-results/
+          if-no-files-found: warn
+          retention-days: 30
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results
+          path: 'app/packages/app-tests/**/test-results/*'
+          retention-days: 7
