@@ -64,9 +64,11 @@ jobs:
           NODE_OPTIONS='--import tsx' npx playwright test --list > ../../../documenso-list.txt
           tail -1 ../../../documenso-list.txt
 
-      - name: Start services (database, mail)
+      - name: Start services (database, mail, redis, document conversion)
         working-directory: app
-        run: npm run dx:up
+        # minio/minio is no longer on Docker Hub; the tests store files in the database
+        # (NEXT_PUBLIC_UPLOAD_TRANSPORT="database"), so every service but minio.
+        run: docker compose -f docker/development/compose.yml up -d database inbucket redis gotenberg
 
       - name: Create and seed the database
         working-directory: app
