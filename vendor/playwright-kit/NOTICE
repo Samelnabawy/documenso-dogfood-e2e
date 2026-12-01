@@ -1,0 +1,8 @@
+Robotesta
+Copyright 2026 Robotesta
+
+This product includes software developed at Robotesta.
+
+@robotesta/playwright-kit bundles no third-party code. It depends on (installs, does not bundle):
+  yaml 2.9.0, Copyright Eemeli Aro <eemeli@gmail.com>, ISC License
+    https://github.com/eemeli/yaml
